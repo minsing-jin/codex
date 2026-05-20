@@ -504,7 +504,7 @@ impl RolloutRecorder {
                 for item in &db_page.items {
                     // Rows that also appeared in the filesystem page were just validated from the
                     // rollout head. Rows only found by SQLite may be stale filter matches, so fully
-                    // reconcile those before returning the filesystem-backed page.
+                    // reconcile those before returning an indexed page.
                     if fs_page_thread_ids.contains(&item.id) {
                         continue;
                     }
@@ -519,9 +519,26 @@ impl RolloutRecorder {
                     )
                     .await;
                 }
+                if let Some(repaired_db_page) = state_db::list_threads_db(
+                    state_db_ctx.as_deref(),
+                    codex_home,
+                    page_size,
+                    cursor,
+                    sort_key,
+                    sort_direction,
+                    allowed_sources,
+                    model_providers,
+                    cwd_filters,
+                    archived,
+                    search_term,
+                )
+                .await
+                {
+                    return Ok(repaired_db_page.into());
+                }
                 codex_state::record_fallback(
                     "list_threads",
-                    "metadata_filter",
+                    "db_error",
                     /*telemetry_override*/ None,
                 );
                 let page = page_from_filesystem_scan(fs_page, sort_direction, page_size, sort_key);
